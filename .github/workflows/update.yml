@@ -1,0 +1,36 @@
+name: 블로그 글 목록 갱신
+
+on:
+  schedule:
+    - cron: "0 0,12 * * *"   # 매일 오전 9시, 오후 9시(한국 시간)
+  workflow_dispatch:
+  push:
+    paths:
+      - "data/site.json"
+      - "data/summaries.json"
+      - "scripts/**"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: RSS 읽고 페이지 만들기
+        run: python scripts/build.py
+      - name: 바뀐 것이 있으면 저장
+        run: |
+          git config user.name "blog-hub-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data docs
+          if git diff --cached --quiet; then
+            echo "새 글 없음"
+          else
+            git commit -m "글 목록 자동 갱신"
+            git push
+          fi
