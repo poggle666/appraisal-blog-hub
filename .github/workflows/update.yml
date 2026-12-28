@@ -2,16 +2,21 @@ name: 블로그 글 목록 갱신
 
 on:
   schedule:
-    - cron: "0 0,12 * * *"   # 매일 오전 9시, 오후 9시(한국 시간)
+    - cron: "17 */3 * * *"   # 3시간마다(한국 시간 0·3·6·9·12·15·18·21시 17분 무렵). GitHub 사정으로 늦어질 수 있음
   workflow_dispatch:
   push:
     paths:
       - "data/site.json"
       - "data/summaries.json"
       - "scripts/**"
+      - ".github/workflows/**"
 
 permissions:
   contents: write
+
+concurrency:
+  group: blog-hub-build
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -21,16 +26,25 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: RSS 읽고 페이지 만들기
+      - name: RSS·글 목차 읽고 페이지 만들기
         run: python scripts/build.py
+      - name: 오래 조용하면 기록 남기기
+        # 공개 저장소는 60일 동안 활동이 없으면 예약 실행이 자동으로 꺼지므로, 45일 넘게 커밋이 없으면 기록을 하나 남긴다
+        run: |
+          last=$(git log -1 --format=%ct)
+          now=$(date +%s)
+          if [ $((now - last)) -gt $((45 * 86400)) ]; then
+            date -u +%Y-%m-%dT%H:%M:%SZ > data/heartbeat.txt
+          fi
       - name: 바뀐 것이 있으면 저장
         run: |
           git config user.name "blog-hub-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data docs
           if git diff --cached --quiet; then
-            echo "새 글 없음"
+            echo "바뀐 것 없음"
           else
             git commit -m "글 목록 자동 갱신"
+            git pull --rebase
             git push
           fi
