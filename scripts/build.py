@@ -79,7 +79,11 @@ def clean_text(s):
     s = html.unescape(s)
     s = re.sub(r"\s+", " ", s).strip()
     s = re.sub(r"^안녕하세요,?\s*윤평가사입니다\.?\s*", "", s)
-    s = s.rstrip(". ")
+    s = re.sub(r"\.{2,}$", "", s).strip()  # RSS가 본문을 자른 자리의 '.......'
+    # 첫 소제목(■) 앞의 도입부만 요약으로 쓴다. 도입부가 너무 짧으면 그대로 둔다
+    intro = s.split("■", 1)[0].strip()
+    if len(intro) >= 40:
+        s = intro
     if len(s) > 160:
         s = s[:160].rsplit(" ", 1)[0] + " …"
     return s
